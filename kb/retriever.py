@@ -64,7 +64,17 @@ class BM25:
         Tokens missing from the vocabulary contribute 0.
         """
         # Part 2 — TODO: implement the BM25 formula above
-        raise NotImplementedError("TODO(Part 2): implement the BM25 formula above")
+        k1, b = self.k1, self.b
+        out = [0.0] * len(self.docs)        # mỗi tài liệu một điểm, khởi đầu 0
+        for q in set(query):                 # mỗi từ chỉ tính một lần
+            idf = self.idf.get(q)
+            if idf is None:
+                continue                     # từ không có trong từ vựng → đóng góp 0
+            for i, tf in enumerate(self.tf):  # self.tf[i] là Counter tần suất của tài liệu i
+                f = tf.get(q, 0)
+                if f:
+                    out[i] += idf * f * (k1 + 1) / (f + k1 * (1 - b + b * self.len[i] / self.avgdl))           # công thức trong docstring
+        return out
 
     def top(self, query: list[str], k: int) -> list[tuple[int, float]]:
         s = self.scores(query)
@@ -78,7 +88,11 @@ def rrf(rankings: list[list[int]], k: int = 60) -> list[tuple[int, float]]:
     Returns [(id, fused_score)] sorted by score, highest first. Rank starts at 1.
     """
     # Part 2 — TODO: sum 1/(k+rank) over the lists
-    raise NotImplementedError("TODO(Part 2): sum 1/(k+rank) over the lists")
+    fused: dict[int, float] = {}
+    for ranking in rankings:
+        for rank, doc in enumerate(ranking, start=1):
+            fused[doc] = fused.get(doc, 0.0) + 1 / (k + rank)
+    return sorted(fused.items(), key=lambda x: -x[1])
 
 
 # ------------------------------------------------------------------ embeddings (optional)
