@@ -238,8 +238,31 @@ def similar_layer(g: nx.MultiDiGraph, min_jaccard: float = 0.5, min_pages: int =
     Returns the number of similar pairs (each pair adds two edges).
     Only runs with `python -m kb.graph_build --similar`, so the default graph stays unchanged.
     """
-    # Part 5 — TODO: (stretch) Jaccard of the page sets of same-type concepts
-    raise NotImplementedError("TODO(Part 5): (stretch) Jaccard of the page sets of same-type concepts")
+    pages_of: dict[str, set[str]] = defaultdict(set)
+    for u, v, d in g.edges(data=True):
+        if d.get("relation") == "MENTIONS":
+            pages_of[v].add(u)
+        elif d.get("relation") == "MENTIONED_IN":
+            pages_of[u].add(v)
+    by_type: dict[str, list[str]] = defaultdict(list)
+    for x, ps in pages_of.items():
+        typ = g.nodes[x].get("type")
+        if typ and typ not in ("Page", "Section") and len(ps) >= min_pages:
+            by_type[typ].append(x)
+    pairs = 0
+    for typ, nodes in by_type.items():
+        nodes.sort()
+        for i, a in enumerate(nodes):
+            for b in nodes[i + 1:]:
+                pa, pb = pages_of[a], pages_of[b]
+                jac = len(pa & pb) / len(pa | pb)
+                if jac >= min_jaccard:
+                    w = round(jac, 2)
+                    g.add_edge(a, b, relation="SIMILAR_TO", layer="similar", weight=w, source="similar")
+                    g.add_edge(b, a, relation="SIMILAR_TO", layer="similar", weight=w, source="similar")
+                    pairs += 1
+    print(f"  similar layer: {pairs} SIMILAR_TO pairs")
+    return pairs
 
 
 # ------------------------------------------------------------------- build
